@@ -226,7 +226,73 @@ def delete_scenario(scenario_id: str):
         raise HTTPException(status_code=500, detail=f"Failed to delete scenario: {str(e)}")
 
 
-# 5. Serve React frontend
+# 5. Research bridge and actual-versus-forecast reporting (read engine results; never change them)
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from backend import research_bridge, variance as variance_module
+
+
+class BenchmarkRequest(BaseModel):
+    assumptions: ModelAssumptions
+    end_month: Optional[int] = Field(default=None, ge=1, le=23, description="Last month of the 12-month window")
+
+
+class ActualMonth(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    period_index: int = Field(..., ge=1, le=23, description="Forecast month, 1-23")
+    revenue: Optional[float] = Field(default=None, ge=0)
+    direct_costs: Optional[float] = Field(default=None, ge=0)
+    operating_expenses: Optional[float] = Field(default=None, ge=0)
+    new_customers: Optional[float] = Field(default=None, ge=0)
+    churned_customers: Optional[float] = Field(default=None, ge=0)
+    ending_customers: Optional[float] = Field(default=None, ge=0)
+    cash_balance: Optional[float] = Field(default=None, description="Cash at month end; may be negative")
+
+
+class VarianceRequest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+    assumptions: ModelAssumptions
+    actuals: List[ActualMonth] = Field(default_factory=list, max_length=23)
+    starting_cash: Optional[float] = Field(default=None, ge=0, description="Cash at the start of month 1")
+    threshold_pct: float = Field(default=10.0, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def unique_months(self):
+        months = [a.period_index for a in self.actuals]
+        if len(months) != len(set(months)):
+            raise ValueError("Each month can appear only once in the actuals.")
+        return self
+
+
+class ActualsCsvRequest(BaseModel):
+    csv: str = Field(..., max_length=200_000)
+
+
+@app.post("/api/benchmarks")
+def benchmarks(request: BenchmarkRequest):
+    """Research profile, trajectory and public-peer milestone bands for the current projection."""
+    results = run_financial_model(request.assumptions)
+    return research_bridge.benchmark_report(results, request.assumptions, request.end_month)
+
+
+@app.post("/api/variance")
+def variance(request: VarianceRequest):
+    """Period-by-period actual-versus-forecast variances with green/amber/red status."""
+    results = run_financial_model(request.assumptions)
+    try:
+        return variance_module.variance_report(results, request.assumptions,
+                                               [a.model_dump() for a in request.actuals],
+                                               request.starting_cash, request.threshold_pct)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/actuals/parse")
+def parse_actuals(request: ActualsCsvRequest):
+    """Parse an actuals CSV into month rows; returns readable errors instead of guessing."""
+    return variance_module.parse_actuals_csv(request.csv, get_raw_defaults()["periods"])
+
+
+# 6. Serve React frontend
 if FRONTEND_DIST_DIR.exists():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST_DIR / "assets")), name="assets")
 

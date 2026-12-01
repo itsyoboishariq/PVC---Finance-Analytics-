@@ -1,2 +1,67 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SaaS | Financial intelligence</title><link rel="stylesheet" href="/static/dashboard.css"><script src="/static/analysis-job.js"></script></head><body><aside><b>SAAS / LAB</b><p>Financial intelligence</p><a href="/strategy">◇ Strategy studio</a><a href="#overview">◈ Overview</a><a href="#relationships">↗ Relationships</a><a href="#reasoning">✦ Live analysis</a><a href="/advanced">☷ Detailed research</a><a href="/docs">API reference</a><small>Historical SEC dataset<br>Snapshot · Oct 23, 2026</small></aside><main><header><div><small>COMPANY PERFORMANCE</small><h1>A clearer view of your strategy.</h1><p>Explore the numbers. Understand the relationships.</p></div><span id="connection">Checking AI connection…</span></header><section class="filters"><label>Company<select id="company"></select></label><label>Fiscal period ending<select id="period"></select></label><a id="export" href="#">Download history ↓</a></section><div id="error" role="alert"></div><section id="overview" class="kpis"></section><section class="grid"><article><h2>Revenue trajectory</h2><p>Annual revenue · USD millions</p><div id="revenueChart"></div></article><article><h2>Growth and profitability</h2><p>Percentage of revenue / annual growth</p><div id="marginChart"></div></article><article><h2>Where revenue is spent</h2><p>Sales & marketing and product development · % of revenue</p><div id="spendChart"></div></article><article id="relationships"><h2>Does sales spending relate to future growth?</h2><p>Each dot is one historical company-year. Training sample; early IPO years.</p><label>Compare<select id="predictor"><option value="sales_marketing_ratio">Sales & marketing / revenue</option><option value="rd_ratio">R&D / revenue</option><option value="cfo_margin">Operating cash flow / revenue</option></select></label><div id="scatter"></div><div id="effect"></div></article></section><section id="reasoning" class="ai"><div><small>LIVE REASONING API</small><h2>Ask what the evidence means.</h2><p>Answers use your selected company, its history, and the regression shown above. Each request sends this evidence and your question to OpenAI.</p><p><strong>Live explanation, historical financials.</strong> Enable web research below to search current sources. Charts retain the dated financial snapshot.</p><p id="setup"></p><a href="/advanced">Explore peers and event comparisons →</a></div><div><label>Your question<textarea id="question" rows="3">How do sales spending, revenue growth, and profitability compare for this company, and what does the adjusted analysis tell us?</textarea></label><label><input id="liveResearch" type="checkbox" checked> Search current web sources (additional API usage)</label><button id="ask" disabled>Ask live AI →</button><div id="answer" aria-live="polite"></div><div id="researchSources"></div><h3>Graph the company history</h3><select id="graphMetric"><option value="sales_marketing_ratio">Sales & marketing / revenue</option><option value="revenue_growth">Revenue growth</option><option value="operating_margin">Operating margin</option><option value="rd_ratio">R&D / revenue</option></select><div id="researchGraph"></div></div></section><details><summary>Selected period: source evidence and missing values</summary><pre id="sources"></pre></details></main><script src="/static/dashboard.js"></script><link rel="stylesheet" href="/static/side-agent.css"><script src="/static/side-agent.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard · SaaS Lab</title>
+<link rel="stylesheet" href="/static/shell.css">
+<link rel="stylesheet" href="/static/dashboard.css">
+<script src="/static/analysis-job.js"></script>
+<script src="/static/evidence.js"></script>
+</head>
+<body>
+<script src="/static/shell.js" data-page="dashboard"></script>
+<main class="app-main"><div class="wrap">
+  <span id="connection" class="pill" data-topbar-slot><span class="dot"></span><span>Checking AI connection…</span></span>
+  <section class="page-head">
+    <div class="eyebrow">Company performance</div>
+    <h1>A clearer view of your strategy.</h1>
+    <p class="lead">Explore a company's numbers and how spending relates to later growth.</p>
+  </section>
 
+  <section class="filters card">
+    <label>Company<select id="company"></select></label>
+    <label>Fiscal period ending<select id="period"></select></label>
+    <a id="export" class="button" href="#">Download history ↓</a>
+  </section>
+  <div id="error" class="warning" role="alert"></div>
+
+  <section id="overview" class="kpis" aria-label="Key figures"></section>
+
+  <section class="grid">
+    <article class="card" data-chart="revenueChart"><h2>Revenue trajectory</h2><p class="small">Annual revenue · USD millions</p><div id="revenueChart"></div></article>
+    <article class="card" data-chart="marginChart"><h2>Growth and profitability</h2><p class="small">Annual growth and operating margin · %</p><div id="marginChart"></div></article>
+    <article class="card" data-chart="spendChart"><h2>Where revenue is spent</h2><p class="small">Sales &amp; marketing and R&amp;D · % of revenue</p><div id="spendChart"></div></article>
+  </section>
+  <article class="card rel-card" id="relationships">
+    <div><h2>Does spending relate to future growth?</h2><p class="small">Each dot is one historical company-year (training sample, early IPO years).</p>
+      <label>Compare<select id="predictor"><option value="sales_marketing_ratio">Sales &amp; marketing / revenue</option><option value="rd_ratio">R&amp;D / revenue</option><option value="cfo_margin">Operating cash flow / revenue</option></select></label>
+      <div id="scatter"></div></div>
+    <div id="effect" aria-live="polite"></div>
+  </article>
+
+  <section id="reasoning" class="ai card">
+    <div class="ai-intro">
+      <div class="eyebrow">LIVE REASONING API</div>
+      <h2>Ask what the evidence means.</h2>
+      <p>Answers use your selected company, its history and the regression above. Each request sends this evidence and your question to OpenAI. Charts keep the dated financial snapshot; enable web research to search current sources.</p>
+      <p id="setup" class="small"></p>
+      <a href="/advanced">Explore peers and event comparisons →</a>
+    </div>
+    <div class="ai-form">
+      <label>Your question<textarea id="question" rows="3">How do sales spending, revenue growth, and profitability compare for this company, and what does the adjusted analysis tell us?</textarea></label>
+      <label class="check"><input id="liveResearch" type="checkbox" checked> Search current web sources (additional API usage)</label>
+      <button id="ask" class="primary" disabled>Ask live AI →</button>
+      <div id="answer" aria-live="polite"></div>
+      <div id="researchSources"></div>
+      <h3>Graph the company history</h3>
+      <select id="graphMetric"><option value="sales_marketing_ratio">Sales &amp; marketing / revenue</option><option value="revenue_growth">Revenue growth</option><option value="operating_margin">Operating margin</option><option value="rd_ratio">R&amp;D / revenue</option></select>
+      <div id="researchGraph"></div>
+    </div>
+  </section>
+
+  <details class="card sources-box"><summary>Selected period: source evidence and missing values</summary><pre id="sources"></pre></details>
+</div></main>
+<script src="/static/dashboard.js"></script>
+<script src="/static/side-agent.js"></script>
+</body>
+</html>

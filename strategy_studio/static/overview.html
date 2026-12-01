@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Executive overview · SaaS Lab</title>
+<link rel="stylesheet" href="/static/shell.css">
+<link rel="stylesheet" href="/static/overview.css">
+<script src="/static/analysis-job.js"></script>
+<script src="/static/evidence.js"></script>
+</head>
+<body>
+<script src="/static/shell.js" data-page="overview"></script>
+<main class="app-main"><div class="wrap">
+  <section class="page-head">
+    <div class="eyebrow">Board-ready summary</div>
+    <h1>Executive overview</h1>
+    <p class="lead">One saved plan at a glance: Rule of 40, budget, how the plan sits among public peers, how actuals track the forecast, and the evidence behind each decision.</p>
+  </section>
+
+  <section class="card toolbar no-print" aria-label="Choose a workspace">
+    <label>Workspace<select id="wsSelect" aria-describedby="ovMsg"></select></label>
+    <div class="actions">
+      <button id="printBtn" type="button" class="primary" disabled>Print / save as PDF</button>
+      <a id="briefBtn" class="button disabled" aria-disabled="true">Download brief (.md)</a>
+      <a id="studioBtn" class="button disabled" aria-disabled="true">Open in Strategy Studio</a>
+    </div>
+  </section>
+  <div id="ovMsg" class="info status" role="status"></div>
+  <article id="overview" aria-live="polite"></article>
+</div></main>
+<script src="/static/overview.js"></script>
+<script src="/static/side-agent.js"></script>
+</body>
+</html>

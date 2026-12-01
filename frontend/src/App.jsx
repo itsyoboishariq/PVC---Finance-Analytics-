@@ -9,6 +9,8 @@ import ExcelInspectorModal from './components/ExcelInspectorModal';
 import ScenarioManagerModal from './components/ScenarioManagerModal';
 import FormulaMapModal from './components/FormulaMapModal';
 import LiveResultsBar from './components/LiveResultsBar';
+import BenchmarksView from './components/BenchmarksView';
+import ActualsView from './components/ActualsView';
 import { exportToJson, exportFinancialTableToCsv } from './utils/export';
 
 import {
@@ -24,6 +26,8 @@ import {
   Database,
   GitCompare,
   BarChart3,
+  Telescope,
+  ClipboardCheck,
   Table as TableIcon
 } from 'lucide-react';
 
@@ -71,7 +75,7 @@ export default function App() {
   const [periods, setPeriods] = useState([]);
 
   // Active Navigation Tab
-  const [activeTab, setActiveTab] = useState('table'); // 'table' | 'charts' | 'leads' | 'compare'
+  const [activeTab, setActiveTab] = useState('table'); // 'table' | 'charts' | 'benchmarks' | 'actuals' | 'leads' | 'compare'
   const resultsRef = useRef(null);
 
   // Modals
@@ -516,6 +520,8 @@ export default function App() {
         {[
           { id: 'table', label: 'Financial Model Statements', icon: TableIcon },
           { id: 'charts', label: 'Charts & Trajectory', icon: BarChart3 },
+          { id: 'benchmarks', label: 'Public Peer Benchmarks', icon: Telescope },
+          { id: 'actuals', label: 'Actuals vs Forecast', icon: ClipboardCheck },
           { id: 'leads', label: 'Lead Generation Database (66)', icon: Database },
           { id: 'compare', label: 'Scenario Comparison', icon: GitCompare },
         ].map(tab => {
@@ -563,6 +569,14 @@ export default function App() {
         <ChartsView
           monthlyResults={calculationResults?.monthly_results}
         />
+      )}
+
+      {activeTab === 'benchmarks' && (
+        <BenchmarksView assumptions={assumptions} activeScenarioName={activeScenarioName} />
+      )}
+
+      {activeTab === 'actuals' && (
+        <ActualsView assumptions={assumptions} monthlyResults={calculationResults?.monthly_results} />
       )}
 
       {activeTab === 'leads' && (

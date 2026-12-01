@@ -1,1 +1,136 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strategy Studio</title><link rel="stylesheet" href="/static/workspace.css"><script src="/static/analysis-job.js"></script><body><header><a href="/">SAAS / LAB</a><nav><b>Strategy studio</b><a href="/">Research dashboard</a><a href="/advanced">Detailed evidence</a></nav><button id="save">Save flow</button></header><main><div class="intro"><small>BUILD A DECISION. TEST THE EVIDENCE.</small><h1>Your strategy, connected.</h1><p>Build your company profile, add spending decisions, and let the analyst investigate the tradeoffs.</p></div><div class="layout"><form id="editor"><h2>1 · Your starting point</h2><p>These example inputs are editable. Percentages use 40 for 40%.</p><label>Strategy name<input id="name" value="My growth plan" maxlength="100"></label><label>Annual revenue · $ millions<input id="revenue" type="number" value="100" min="0.001" max="1000000" step="any" required></label><div class="two"><label>Revenue growth %<input id="growth" type="number" value="30" min="-100" max="1000" step="any" required></label><label>Operating margin %<input id="margin" type="number" value="-15" min="-500" max="100" step="any" required></label><label>Gross margin %<input id="gross" type="number" value="75" min="0" max="100" step="any" required></label><label>Sales spending %<input id="sales" type="number" value="40" min="0" max="300" step="any" required></label><label>R&D spending %<input id="rd" type="number" value="25" min="0" max="300" step="any" required></label></div><h2>2 · Build the decisions</h2><p>Enable either or both branches. Targets are shares of revenue.</p><label class="check"><input id="salesOn" type="checkbox" checked> Sales & marketing decision</label><label>Proposed sales spending %<input id="salesTarget" type="number" value="45" min="0" max="300" step="any" required></label><label class="check"><input id="rdOn" type="checkbox"> Product development decision</label><label>Proposed R&D spending %<input id="rdTarget" type="number" value="25" min="0" max="300" step="any" required></label><h2>3 · Define the goal</h2><label>Primary objective<select id="objective"><option value="growth">Grow revenue</option><option value="profitability">Improve operating profitability</option></select></label><label>Historical context<select id="context"><option value="all">All available historical periods</option><option value="rates">Interest-rate tightening period</option><option value="pandemic">Pandemic period</option><option value="ai">AI-era calendar period</option></select></label><label>Ask your analyst<textarea id="question" rows="3" maxlength="2000" placeholder="What tradeoffs should I test before increasing spending?"></textarea></label><button type="submit" class="primary">Run evidence →</button><button id="askAnalyst" type="button">Run with AI analyst ✦</button><p>AI sends your profile, decisions, question and computed evidence to OpenAI. API usage applies.</p></form><section><div class="toolbar"><h2 id="flowTitle">My growth plan</h2><span id="state">Draft · not analyzed</span></div><div id="flow" aria-label="Strategy decision flow"></div><p class="caption">Branches are analyzed separately; this flow does not estimate combined causal effects.</p><div id="status" role="status"></div><section id="results"><div class="empty"><h2>Turn a choice into a research question.</h2><p>Run the flow to see financial peers, correlations, adjusted estimates, and historical outcomes for similar starting profiles.</p></div></section></section></div></main><script src="/static/workspace.js"></script><link rel="stylesheet" href="/static/side-agent.css"><script src="/static/side-agent.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strategy Studio · SaaS Lab</title>
+<link rel="stylesheet" href="/static/shell.css">
+<link rel="stylesheet" href="/static/workspace.css">
+<script src="/static/analysis-job.js"></script>
+<script src="/static/evidence.js"></script>
+</head>
+<body>
+<script src="/static/shell.js" data-page="strategy"></script>
+<main class="app-main"><div class="wrap">
+  <span class="ws-slot" data-topbar-slot><span id="wsCurrent" class="pill hide-sm" title="Current workspace">Unsaved plan</span><button id="wsOpen" type="button">Workspaces</button><button id="save" type="button" class="primary">Save</button></span>
+  <div class="page-head">
+    <div class="eyebrow">Build a decision · test the evidence</div>
+    <h1>Your strategy, connected.</h1>
+    <p class="lead">Set your starting point and move the spending levers. The budget shift and Rule of 40 update as you go. Click any step in the flow to see the peer data and trade-offs behind it.</p>
+  </div>
+
+  <div class="studio">
+    <form id="editor" class="card editor" novalidate>
+      <section>
+        <h2><span class="step">1</span>Starting point</h2>
+        <p class="small">Example values you can edit. Percentages use 40 for 40%.</p>
+        <label>Strategy name<input id="name" value="My growth plan" maxlength="100"></label>
+        <label>Annual revenue · $ millions<input id="revenue" type="number" value="100" min="0.001" max="1000000" step="any" required></label>
+        <div class="two">
+          <label>Revenue growth %<input id="growth" type="number" value="30" min="-100" max="1000" step="any" required></label>
+          <label>Operating margin %<input id="margin" type="number" value="-15" min="-500" max="100" step="any" required></label>
+          <label>Gross margin %<input id="gross" type="number" value="75" min="0" max="100" step="any" required></label>
+          <label>Sales &amp; marketing %<input id="sales" type="number" value="40" min="0" max="300" step="any" required></label>
+          <label>R&amp;D %<input id="rd" type="number" value="25" min="0" max="300" step="any" required></label>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">2</span>Spending levers</h2>
+        <p class="small">Proposed spending as a share of revenue. Revenue is held fixed.</p>
+        <div class="lever" data-metric="sales_marketing_ratio">
+          <label class="check"><input id="salesOn" type="checkbox" checked> Sales &amp; marketing</label>
+          <div class="lever-body">
+            <div class="lever-input">
+              <input id="salesRange" type="range" min="0" max="100" step="0.5" value="45" aria-label="Proposed sales and marketing spending, percent of revenue">
+              <input id="salesTarget" type="number" value="45" min="0" max="300" step="any" required aria-label="Proposed sales and marketing spending %">
+            </div>
+            <output class="lever-out" for="salesTarget"></output>
+          </div>
+        </div>
+        <div class="lever" data-metric="rd_ratio">
+          <label class="check"><input id="rdOn" type="checkbox"> R&amp;D</label>
+          <div class="lever-body">
+            <div class="lever-input">
+              <input id="rdRange" type="range" min="0" max="100" step="0.5" value="25" aria-label="Proposed R&D spending, percent of revenue">
+              <input id="rdTarget" type="number" value="25" min="0" max="300" step="any" required aria-label="Proposed R&D spending %">
+            </div>
+            <output class="lever-out" for="rdTarget"></output>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2><span class="step">3</span>Goal</h2>
+        <label>Primary objective<select id="objective"><option value="growth">Grow revenue</option><option value="profitability">Improve operating profitability</option></select></label>
+        <label>Historical context<select id="context"><option value="all">All available historical periods</option><option value="rates">Interest-rate tightening period</option><option value="pandemic">Pandemic period</option><option value="ai">AI-era calendar period</option></select></label>
+        <label>Ask your analyst <span class="small">(optional)</span><textarea id="question" rows="3" maxlength="2000" placeholder="What trade-offs should I test before increasing spending?"></textarea></label>
+      </section>
+
+      <div class="run">
+        <button type="submit" class="primary">Run evidence</button>
+        <button id="askAnalyst" type="button">Run with AI analyst ✦</button>
+        <p class="small">The AI option sends your profile, decisions, question and the computed evidence to OpenAI. API usage applies.</p>
+      </div>
+    </form>
+
+    <div class="canvas">
+      <section class="impact card" aria-labelledby="impactTitle">
+        <div class="row"><h2 id="impactTitle">Live impact</h2><span class="small">Revenue and growth held at your inputs · not a forecast</span></div>
+        <div class="impact-grid" id="impact" aria-live="polite"></div>
+      </section>
+
+      <section class="card flow-card" aria-labelledby="flowTitle">
+        <div class="row"><h2 id="flowTitle">My growth plan</h2><span id="state" class="badge">Draft · not analyzed</span></div>
+        <div id="flow" class="flow" role="group" aria-label="Strategy decision flow"></div>
+        <p class="small flow-caption">Click a step to inspect it. Branches are analyzed separately; the flow does not estimate combined causal effects.</p>
+      </section>
+
+      <div id="status" class="info status" role="status"></div>
+      <section id="results" aria-live="polite"></section>
+    </div>
+  </div>
+</div></main>
+
+<aside id="inspector" class="drawer" role="dialog" aria-modal="false" aria-labelledby="inspTitle">
+  <header><div><div class="eyebrow" id="inspKind"></div><h2 id="inspTitle"></h2></div><button type="button" class="close" id="inspClose" aria-label="Close inspector">×</button></header>
+  <div class="body" id="inspBody"></div>
+</aside>
+
+<aside id="wsDrawer" class="drawer ws-drawer" role="dialog" aria-modal="false" aria-labelledby="wsTitle">
+  <header><div><div class="eyebrow">Saved research workspaces</div><h2 id="wsTitle">Workspaces</h2></div><button type="button" class="close" id="wsClose" aria-label="Close workspaces">×</button></header>
+  <div class="body">
+    <div id="wsMsg" class="info status" role="status"></div>
+    <section>
+      <h3>Save this plan</h3>
+      <form id="wsForm" novalidate>
+        <label>Name<input id="wsName" maxlength="80" required placeholder="e.g. Base Case"></label>
+        <label>Tags <span class="small">(comma separated)</span><input id="wsTags" maxlength="320" placeholder="board, q3, gtm"></label>
+        <label>Notes <span class="small">(optional, shown in the brief)</span><textarea id="wsNotes" rows="2" maxlength="4000"></textarea></label>
+        <p class="small" id="wsIncludes">Saves your inputs, spending levers and historical context.</p>
+        <div class="actions"><button type="submit" class="primary" id="wsSaveBtn">Save</button><button type="button" id="wsSaveNew">Save as new</button></div>
+      </form>
+    </section>
+    <section>
+      <h3>Start from a template</h3>
+      <p class="small">Uses your current starting profile and sets the levers.</p>
+      <div class="actions" id="wsTemplates">
+        <button type="button" data-template="base">Base Case</button>
+        <button type="button" data-template="aggressive">Aggressive GTM</button>
+        <button type="button" data-template="conservative">Conservative Runway</button>
+      </div>
+    </section>
+    <section>
+      <div class="row"><h3 style="margin:0">Your workspaces</h3><span class="actions"><input id="wsImportFile" type="file" accept=".json,application/json" hidden><button type="button" id="wsImport">Import JSON</button></span></div>
+      <input id="wsSearch" type="search" placeholder="Search by name or tag" aria-label="Search workspaces">
+      <div id="wsTagFilter" class="ws-tags" aria-label="Filter by tag"></div>
+      <div id="wsList" class="ws-list"></div>
+    </section>
+  </div>
+</aside>
+
+<script src="/static/workspace.js"></script>
+<script src="/static/workspaces-ui.js"></script>
+<script src="/static/side-agent.js"></script>
+<script src="/static/bridge.js"></script>
+</body>
+</html>

@@ -6,12 +6,14 @@ import json,math
 from fastapi import FastAPI,HTTPException,Query
 from fastapi.responses import FileResponse,Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel,Field,ConfigDict,model_validator
+from pydantic import BaseModel,Field,ConfigDict,model_validator,ValidationError
 from database import ROOT,DB,build_database,connect
 import service
 import analysis
 import reasoning
 import httpx
+import overview as overview_module
+from workspace_store import WorkspaceStore,WorkspaceIn
 
 class Profile(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
@@ -134,10 +136,30 @@ class AgentRequest(BaseModel):
     context:AgentContext
     messages:list[AgentTurn]=Field(default_factory=list,max_length=8)
 
-def make_app(db_path=DB):
+def _readable(error:ValidationError)->str:
+    parts=[]
+    for e in error.errors():
+        loc=' > '.join(str(x) for x in e.get('loc',()) if x!='body')
+        msg=e.get('msg','Invalid value').removeprefix('Value error, ')
+        parts.append(f'{loc}: {msg}' if loc else msg)
+    return ' '.join(parts)
+
+class DuplicateRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    name:str|None=Field(None,min_length=1,max_length=80)
+
+def make_app(db_path=DB,workspaces_dir=None):
     db_path=Path(db_path)
+    store=WorkspaceStore(Path(workspaces_dir) if workspaces_dir else ROOT/'data'/'workspaces')
     if not db_path.exists():build_database(db_path)
     app=FastAPI(title='SaaS Research API',version='2.0.0',description='Company histories, financial peers, adjusted relationship analysis and historical strategy/event comparisons. Ratios are fractions; monetary values are USD. Snapshot 2026-10-23.')
+
+    @app.middleware('http')
+    async def revalidate_pages(request,call_next):
+        # Pages and their scripts change together; make browsers revalidate (ETag) instead of using stale copies.
+        response=await call_next(request)
+        if request.url.path.startswith('/static/') or request.url.path in ('/','/strategy','/advanced','/overview'):response.headers['Cache-Control']='no-cache'
+        return response
 
     @app.post('/api/workspace/analyze')
     def workspace(request:WorkspaceRequest):
@@ -262,6 +284,62 @@ def make_app(db_path=DB):
             raise HTTPException(502,'OpenAI request failed: '+str(code)) from exc
         except httpx.HTTPError as exc:raise HTTPException(502,'Connection to OpenAI failed. Please retry.') from exc
         except RuntimeError as exc:raise HTTPException(502,str(exc)) from exc
+
+    # ---- Saved research workspaces and executive overview ----
+    overview_cache={}
+    def ws_call(fn,*args):
+        try:return fn(*args)
+        except KeyError as exc:raise HTTPException(404,'Workspace not found.') from exc
+        except ValidationError as exc:raise HTTPException(422,_readable(exc)) from exc
+        except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+
+    @app.get('/api/workspaces')
+    def list_workspaces():return {'items':store.list()}
+
+    @app.post('/api/workspaces',status_code=201)
+    def create_workspace(body:WorkspaceIn):return ws_call(store.create,body)
+
+    @app.get('/api/workspaces/{wid}')
+    def get_workspace(wid:str):return ws_call(store.get,wid)
+
+    @app.put('/api/workspaces/{wid}')
+    def update_workspace(wid:str,body:WorkspaceIn):return ws_call(store.update,wid,body)
+
+    @app.delete('/api/workspaces/{wid}')
+    def delete_workspace(wid:str):
+        ws_call(store.delete,wid);return {'deleted':wid}
+
+    @app.post('/api/workspaces/{wid}/duplicate',status_code=201)
+    def duplicate_workspace(wid:str,body:DuplicateRequest|None=None):return ws_call(store.duplicate,wid,body.name if body else None)
+
+    @app.get('/api/workspaces/{wid}/export')
+    def export_workspace(wid:str):
+        data=ws_call(store.export,wid)
+        safe=''.join(c if c.isalnum() or c in '-_' else '_' for c in data['workspace']['name'])[:60] or 'workspace'
+        return Response(json.dumps(data,indent=2),media_type='application/json',headers={'Content-Disposition':f'attachment; filename="{safe}.workspace.json"'})
+
+    @app.post('/api/workspaces/import',status_code=201)
+    def import_workspace(payload:dict):return ws_call(store.import_,payload)
+
+    def overview_for(wid):
+        record=ws_call(store.get,wid)
+        key=(wid,record.get('updated_at'))
+        if key not in overview_cache:
+            if len(overview_cache)>20:overview_cache.clear()
+            overview_cache[key]=ws_call(overview_module.build_overview,record,db_path)
+        return overview_cache[key]
+
+    @app.get('/api/workspaces/{wid}/overview')
+    def workspace_overview(wid:str):return overview_for(wid)
+
+    @app.get('/api/workspaces/{wid}/brief')
+    def workspace_brief(wid:str):
+        ov=overview_for(wid)
+        safe=''.join(c if c.isalnum() or c in '-_' else '_' for c in ov['workspace']['name'])[:60] or 'workspace'
+        return Response(overview_module.brief_markdown(ov),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':f'attachment; filename="{safe}-executive-brief.md"'})
+
+    @app.get('/overview')
+    def overview_page():return FileResponse(ROOT/'static/overview.html')
 
     @app.get('/advanced')
     def advanced():return FileResponse(ROOT/'static/index.html')

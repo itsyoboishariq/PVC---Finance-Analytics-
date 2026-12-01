@@ -86,6 +86,32 @@ def compare(row_ids,path=DB):
             r=decode(row);r['cluster']=profile_cluster(r);result.append(r)
         return {'items':result,'notes':'Every column is an explicitly selected fiscal period. Missing values stay null; no period alignment is implied.'}
 
+def describe_value(metric,value):
+    """Human-readable value for a matching feature (log revenue shown as dollars)."""
+    if metric=='log_revenue':
+        dollars=math.exp(value)
+        return '$'+(f'{dollars/1e9:.2f}B' if dollars>=1e9 else f'{dollars/1e6:.0f}M')
+    return f'{value*100:.1f}%'
+
+def match_rationale(row,reasons,coverage,selected_count):
+    """Plain-language reason a company-year is a relevant comparison. Uses only matching inputs."""
+    def pair(x):return f"{'annual revenue' if x['metric']=='log_revenue' else x['label'].lower()} ({describe_value(x['metric'],x['your_value'])} yours vs {describe_value(x['metric'],x['company_value'])})"
+    parts=[]
+    closest=reasons[:2]
+    if closest:parts.append('Closest on '+' and '.join(pair(x) for x in closest)+'.')
+    if len(reasons)>2:
+        far=reasons[-1]
+        parts.append(f"Largest difference: {pair(far)}, {far['share_of_distance']*100:.0f}% of the distance.")
+    parts.append(f"{len(reasons)} of {selected_count} selected measures observed, covering {coverage*100:.0f}% of your weighting.")
+    when=f"Fiscal year ending {row.get('period_end')}"
+    age=numeric(row.get('years_from_ipo'))
+    if age is not None and age>=0:when+=f", {int(age)} year{'s' if int(age)!=1 else ''} after IPO" if age>=1 else ', the IPO year'
+    disclosed=row.get('feature_available_date')
+    if disclosed:when+=f", disclosed {disclosed}"
+    parts.append(when+'.')
+    parts.append('Chosen on starting financials only; later outcomes were not used.')
+    return ' '.join(parts)
+
 def similar(request,path=DB):
     user={k:v for k,v in request['profile'].items() if v is not None}
     if 'revenue' in user:user['log_revenue']=math.log(user.pop('revenue'))
@@ -114,10 +140,18 @@ def similar(request,path=DB):
             parts={k:weighted[k]*(z[k]-standard(k,r[k]))**2 for k in common}
             matched_weight=sum(weighted[k] for k in common)
             distance=math.sqrt(sum(parts.values())/matched_weight)
-            r['match']={'distance':distance,'feature_coverage':covered,'missing_measures':[DISPLAY[k] for k in selected if k not in common],
-                        'reasons':[{'metric':k,'label':DISPLAY[k],'your_value':user[k],'company_value':r[k],
-                                    'standardized_gap':abs(z[k]-standard(k,r[k])),
-                                    'weighted_squared_difference':parts[k]} for k in sorted(common,key=lambda k:parts[k])],
+            total_parts=sum(parts.values())
+            reasons=[{'metric':k,'label':DISPLAY[k],'your_value':user[k],'company_value':r[k],
+                      'standardized_gap':abs(z[k]-standard(k,r[k])),
+                      'weighted_squared_difference':parts[k],
+                      'weight':weighted[k],
+                      'share_of_distance':parts[k]/total_parts if total_parts>0 else 0.0} for k in sorted(common,key=lambda k:parts[k])]
+            missing=[k for k in selected if k not in common]
+            r['match']={'distance':distance,'feature_coverage':covered,'missing_measures':[DISPLAY[k] for k in missing],
+                        'observed_measures':[DISPLAY[k] for k in common],
+                        'measure_status':[{'metric':k,'label':DISPLAY[k],'observed':k in common,'weight':weighted[k]} for k in selected],
+                        'reasons':reasons,
+                        'rationale':match_rationale(r,reasons,covered,len(selected)),
                         'explanation':'Ranked by weighted financial distance, not subsequent results. Lower distance is closer; it is not a probability.'}
             r['cluster']=profile_cluster(r);items.append(r)
     items.sort(key=lambda r:(r['match']['distance'],r['row_id']))
